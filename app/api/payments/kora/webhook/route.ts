@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
   const reference: string | undefined = data.reference || data.payment_reference || body.reference;
   const statusRaw: string | undefined = (data.status || data.payment_status || body.status) as string;
   const amount = data.amount != null ? String(data.amount) : null;
-  const currency: string | undefined = data.currency || body.currency || "KES";
+  const currency: string = data.currency || body.currency || "KES";
 
   if (!reference) return NextResponse.json({ error: "Missing reference" }, { status: 400 });
 
