@@ -13,12 +13,13 @@ export default function PaymentResultPage() {
 
   useEffect(() => {
     if (!ref) return;
+    const refValue: string = ref;
     let timer: any;
     let tries = 0;
     async function poll() {
       tries++;
       try {
-        const r = await fetch(`/api/payments/${encodeURIComponent(ref)}/status`);
+        const r = await fetch(`/api/payments/${encodeURIComponent(refValue)}/status`);
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || "Failed to fetch status");
         setStatus(j.payment?.status || "PENDING");
