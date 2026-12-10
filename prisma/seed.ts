@@ -18,13 +18,14 @@ async function main() {
     });
   }
 
-  // Admin
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@scoredash.local";
+  // Admin — normalized email, password hash refreshed on reseed (fix stale 401)
+  const adminEmail = (process.env.ADMIN_EMAIL || "admin@scoredash.local").toLowerCase().trim();
   const adminPassword = process.env.ADMIN_PASSWORD || "Admin123!ChangeMe";
   const hash = await bcrypt.hash(adminPassword, 12);
+  // Use upsert with passwordHash in update so re-seeding after ADMIN_PASSWORD change fixes login 401
   await prisma.user.upsert({
     where: { email: adminEmail },
-    update: { role: "ADMIN", isActive: true },
+    update: { role: "ADMIN", isActive: true, passwordHash: hash, email: adminEmail },
     create: {
       firstName: "Admin",
       lastName: "ScoreDash",

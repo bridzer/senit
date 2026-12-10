@@ -18,13 +18,21 @@ export async function POST(req: NextRequest) {
   const normalizedPhone = normalizeKePhone(phoneNumber);
   if (!normalizedPhone) return NextResponse.json({ error: "Invalid Kenyan phone number" }, { status: 400 });
 
-  const existing = await prisma.user.findFirst({ where: { OR: [{ email }, { phoneNumber: normalizedPhone }] } });
+  const emailLower = email.toLowerCase().trim();
+  const existing = await prisma.user.findFirst({ where: { OR: [{ email: emailLower }, { phoneNumber: normalizedPhone }] } });
   if (existing) return NextResponse.json({ error: "Account with this email or phone already exists" }, { status: 409 });
 
   const passwordHash = await hashPassword(password);
-  const user = await prisma.user.create({
-    data: { firstName, lastName, email: email.toLowerCase(), phoneNumber: normalizedPhone, passwordHash, role: "USER" },
-  });
+  let user;
+  try {
+    user = await prisma.user.create({
+      data: { firstName, lastName, email: emailLower, phoneNumber: normalizedPhone, passwordHash, role: "USER" },
+    });
+  } catch (e: any) {
+    // race: unique violation between findFirst and create (case-variant email)
+    if (e?.code === "P2002") return NextResponse.json({ error: "Account with this email or phone already exists" }, { status: 409 });
+    throw e;
+  }
 
   await setSessionCookie(user.id, user.role as any);
 

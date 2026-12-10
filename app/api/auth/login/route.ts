@@ -10,21 +10,19 @@ export async function POST(req: NextRequest) {
   if (!rl.allowed) return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
 
   const body = await req.json().catch(() => null);
-  const identifier: string = body?.identifier || body?.email || body?.phoneNumber || "";
-  const password: string = body?.password || "";
-  if (!identifier || !password) return NextResponse.json({ error: "Email/phone and password required" }, { status: 400 });
+  const rawIdentifier: string = (body?.identifier || body?.email || body?.phoneNumber || "").toString().trim();
+  const password: string = (body?.password || "").toString();
+  if (!rawIdentifier || !password) return NextResponse.json({ error: "Email/phone and password required" }, { status: 400 });
 
-  let where: any = {};
-  if (identifier.includes("@")) where = { email: identifier.toLowerCase() };
-  else {
-    const n = normalizeKePhone(identifier) || identifier;
-    where = { phoneNumber: n };
-    // fallback try email as well
-    const byEmail = await prisma.user.findUnique({ where: { email: identifier.toLowerCase() } });
-    if (byEmail) where = { email: identifier.toLowerCase() };
+  let user: any = null;
+  if (rawIdentifier.includes("@")) {
+    const emailLower = rawIdentifier.toLowerCase().trim();
+    user = await prisma.user.findUnique({ where: { email: emailLower } });
+  } else {
+    const normalized = normalizeKePhone(rawIdentifier);
+    if (!normalized) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+    user = await prisma.user.findUnique({ where: { phoneNumber: normalized } });
   }
-
-  const user = await prisma.user.findFirst({ where });
   if (!user || !user.isActive) return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
 
   const ok = await verifyPassword(password, user.passwordHash);
