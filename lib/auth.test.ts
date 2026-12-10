@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { hashPassword, verifyPassword, signSession, verifySession } from "./auth";
 
 describe("hashPassword / verifyPassword", () => {

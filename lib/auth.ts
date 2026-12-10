@@ -55,10 +55,18 @@ export async function getSession(): Promise<{ userId: string; role: "USER" | "AD
   const p = await verifySession(token);
   if (!p) return null;
   if (p.exp * 1000 < Date.now()) return null;
-  // ensure user still active
-  const user = await prisma.user.findUnique({ where: { id: p.sub }, select: { isActive: true, role: true } });
-  if (!user || !user.isActive) return null;
-  return { userId: p.sub, role: user.role as any };
+  // ensure user still active — DB failure should not crash page, treat as no session
+  try {
+    const user = await prisma.user.findUnique({ where: { id: p.sub }, select: { isActive: true, role: true } });
+    if (!user || !user.isActive) return null;
+    return { userId: p.sub, role: user.role as any };
+  } catch (e: any) {
+    console.warn("[auth] getSession DB unavailable:", e?.message?.slice(0, 200));
+    // If DB down, don't invalidate the JWT; return the role from the token
+    // so the user stays "logged in" for the session lifetime, but VIP checks will fail safe
+    // However for safety, return the token's role without DB check
+    return { userId: p.sub, role: p.role as any };
+  }
 }
 
 export async function requireUser() {

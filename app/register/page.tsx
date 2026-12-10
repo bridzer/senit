@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { parseApiResponse } from "@/lib/api-client";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -22,41 +23,13 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-
-      // Robust JSON handling: backend always returns JSON, but handle empty/invalid defensively
-      const text = await res.text();
-      let j: any = null;
-      if (text) {
-        try {
-          j = JSON.parse(text);
-        } catch {
-          // Non-JSON response (e.g., 500 HTML) — treat as server error
-          throw new Error(text.slice(0, 200) || `Server error (${res.status})`);
-        }
-      } else if (!res.ok) {
-        // Empty body on error (the observed "Unexpected end of JSON input" case)
-        throw new Error(`Server error (${res.status}). Please try again.`);
-      }
-
-      if (!res.ok) {
-        // Prefer backend's error/message, fallback to status
-        const msg = j?.error || j?.message || `Registration failed (${res.status})`;
-        // Map code to user-friendly if needed
-        throw new Error(msg);
-      }
-
-      // Success: backend returns {success:true, user:{...}} with 201, or legacy {id,email}
-      // Redirect to login; session may already be set (auto-login) but login page is safe
+      const { ok, data, error: msg } = await parseApiResponse(res);
+      if (!ok) throw new Error(msg || "Registration failed");
       router.push("/login?registered=1");
     } catch (err: any) {
-      // Network / JSON parse / validation errors
-      const msg = err?.message || "Registration failed. Please try again.";
-      // Avoid showing raw HTML or stack
-      if (msg.includes("<!DOCTYPE") || msg.includes("<html")) {
-        setError("Server error. Please try again in a moment.");
-      } else {
-        setError(msg);
-      }
+      const m = err?.message || "Registration failed. Please try again.";
+      if (m.includes("<!DOCTYPE") || m.includes("<html")) setError("Server error. Please try again in a moment.");
+      else setError(m);
     } finally {
       setLoading(false);
     }

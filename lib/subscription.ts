@@ -6,22 +6,32 @@ export function addHours(date: Date, hours: number) {
 
 export async function getActiveSubscription(userId: string) {
   const now = new Date();
-  // lazy expiry: mark stale ACTIVE as EXPIRED
-  await prisma.subscription.updateMany({
-    where: { userId, status: "ACTIVE", expiresAt: { lt: now } },
-    data: { status: "EXPIRED" },
-  });
-  const sub = await prisma.subscription.findFirst({
-    where: { userId, status: "ACTIVE", expiresAt: { gt: now } },
-    orderBy: { expiresAt: "desc" },
-    include: { plan: true },
-  });
-  return sub;
+  try {
+    // lazy expiry: mark stale ACTIVE as EXPIRED
+    await prisma.subscription.updateMany({
+      where: { userId, status: "ACTIVE", expiresAt: { lt: now } },
+      data: { status: "EXPIRED" },
+    });
+    const sub = await prisma.subscription.findFirst({
+      where: { userId, status: "ACTIVE", expiresAt: { gt: now } },
+      orderBy: { expiresAt: "desc" },
+      include: { plan: true },
+    });
+    return sub;
+  } catch (e: any) {
+    console.warn("[subscription] DB unavailable in getActiveSubscription:", e?.message?.slice(0, 200));
+    return null;
+  }
 }
 
 export async function isVipActive(userId: string) {
-  const sub = await getActiveSubscription(userId);
-  return sub ? { active: true as const, subscription: sub } : { active: false as const, subscription: null };
+  try {
+    const sub = await getActiveSubscription(userId);
+    return sub ? { active: true as const, subscription: sub } : { active: false as const, subscription: null };
+  } catch (e: any) {
+    console.warn("[subscription] isVipActive error:", e?.message?.slice(0, 200));
+    return { active: false as const, subscription: null };
+  }
 }
 
 export function calculateExpiry(startsAt: Date, durationHours: number) {

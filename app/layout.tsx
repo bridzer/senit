@@ -11,8 +11,16 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const session = await getSession();
-  const vip = session ? await isVipActive(session.userId) : null;
+  let session: Awaited<ReturnType<typeof getSession>> = null;
+  let vip: Awaited<ReturnType<typeof isVipActive>> | null = null;
+  try {
+    session = await getSession();
+    vip = session ? await isVipActive(session.userId) : null;
+  } catch (e: any) {
+    console.warn("[layout] session DB error:", e?.message?.slice(0, 300));
+    session = null;
+    vip = null;
+  }
 
   return (
     <html lang="en">
